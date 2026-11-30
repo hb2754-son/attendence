@@ -2,6 +2,8 @@
 
 import streamlit as st
 
+from db import DB_ERRORS, report_db_error
+
 st.session_state.setdefault("user", None)
 
 logged_in = st.session_state.user is not None
@@ -23,4 +25,7 @@ else:
         st.Page("app_pages/stats.py", title="근무 집계 · 근태프로그램"),
     ]
 
-st.navigation(pages, position="hidden").run()
+try:
+    st.navigation(pages, position="hidden").run()
+except DB_ERRORS as problem:
+    st.error(report_db_error(problem))

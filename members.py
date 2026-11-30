@@ -4,14 +4,17 @@ import hashlib
 import hmac
 import os
 import re
-import sqlite3
 
-from db import connect
+from psycopg.errors import UniqueViolation
 
+from db import connect_members
+
+# 라인, 근무조, 사번 규칙을 바꾸면 schema.sql과 Neon의 제약 조건도 함께 고친다.
 TEAMS = ["A조", "B조", "C조", "D조"]
 LINES = ["1라인", "2라인", "3라인", "4라인", "5라인"]
 LIST_COLUMNS = ["이름", "사번", "라인", "근무조"]
-SELECT_LISTED = 'SELECT name AS "이름", emp_no AS "사번", line AS "라인", team AS "근무조" FROM members'
+LISTED = 'name AS "이름", emp_no AS "사번", line AS "라인", team AS "근무조"'
+SELECT_LISTED = f"SELECT {LISTED} FROM members"
 
 
 EMP_NO_LENGTH = 8
@@ -43,38 +46,36 @@ def register(name, emp_no, password, line, team):
     if not (name and emp_no and password and line in LINES and team in TEAMS):
         return "모든 항목을 입력하세요."
     try:
-        with connect() as connection:
+        with connect_members() as connection:
             connection.execute(
                 "INSERT INTO members (emp_no, name, password_hash, line, team)"
-                " VALUES (?, ?, ?, ?, ?)",
+                " VALUES (%s, %s, %s, %s, %s)",
                 (emp_no, name, hash_password(password), line, team),
             )
-    except sqlite3.IntegrityError:
+    except UniqueViolation:
         return "이미 가입한 사번입니다."
     return None
 
 
 def find_member(emp_no):
     """사번이 같은 회원의 정보를 돌려준다. 없으면 None."""
-    with connect() as connection:
-        row = connection.execute(f"{SELECT_LISTED} WHERE emp_no = ?", (emp_no,)).fetchone()
-    return dict(row) if row else None
+    with connect_members() as connection:
+        return connection.execute(f"{SELECT_LISTED} WHERE emp_no = %s", (emp_no,)).fetchone()
 
 
 def authenticate(emp_no, password):
     """사번과 비밀번호가 맞는 회원을 돌려준다. 없으면 None."""
-    emp_no = emp_no.strip()
-    with connect() as connection:
+    with connect_members() as connection:
         row = connection.execute(
-            "SELECT password_hash FROM members WHERE emp_no = ?", (emp_no,)
+            f"SELECT {LISTED}, password_hash FROM members WHERE emp_no = %s",
+            (emp_no.strip(),),
         ).fetchone()
-    if row is None or not password_matches(password, row["password_hash"]):
+    if row is None or not password_matches(password, row.pop("password_hash")):
         return None
-    return find_member(emp_no)
+    return row
 
 
 def list_members():
     """가입한 순서대로 목록에 보여줄 열만 돌려준다."""
-    with connect() as connection:
-        rows = connection.execute(f"{SELECT_LISTED} ORDER BY id").fetchall()
-    return [dict(row) for row in rows]
+    with connect_members() as connection:
+        return connection.execute(f"{SELECT_LISTED} ORDER BY id").fetchall()

@@ -5,7 +5,7 @@ from datetime import date
 
 import streamlit as st
 
-from members import EMP_NO_LENGTH, EMP_NO_MESSAGE, LINES
+from members import EMP_NO_LENGTH, EMP_NO_MESSAGE, LINES, list_members
 from schedule import SCHEDULE_FILE, ScheduleError, read_schedule
 
 # 글자를 칠 때 바로 막아야 해서 브라우저에서 처리한다.
@@ -69,6 +69,19 @@ def log_out():
     st.session_state.user = None
     st.session_state.pop("month", None)
     st.session_state.pop("line", None)
+
+
+def load_members():
+    """회원 목록을 한 번 읽어 (로그인한 회원, 전체 회원)을 돌려준다.
+
+    로그인한 회원이 목록에 없으면 로그아웃한다.
+    """
+    members = list_members()
+    user = next((m for m in members if m["사번"] == st.session_state.user), None)
+    if user is None:
+        log_out()
+        st.rerun()
+    return user, members
 
 
 def month_label(month):
