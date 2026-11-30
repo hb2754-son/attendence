@@ -4,15 +4,11 @@ import pandas as pd
 import streamlit as st
 
 from chart import ranking_chart
-from members import find_member, list_members
 from schedule import LEAVE_TYPES, build_table, load_changes, summarize
 from toss_style import CSS, summary_cards
-from ui import log_out, select_month_and_line
+from ui import load_members, log_out, select_month_and_line
 
-user = find_member(st.session_state.user)
-if user is None:
-    log_out()
-    st.rerun()
+user, members = load_members()
 
 st.html(CSS)
 
@@ -32,7 +28,7 @@ with st.container(horizontal_alignment="center"):
         with st.container(key="card_filter"):
             schedule, month, line = select_month_and_line(user)
 
-        line_members = [member for member in list_members() if member["라인"] == line]
+        line_members = [member for member in members if member["라인"] == line]
         table = build_table(month, schedule[month], line_members, load_changes(month))
         rows = summarize(table)
 

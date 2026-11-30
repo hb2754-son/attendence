@@ -1,9 +1,9 @@
 # 회원가입 화면
 
-import sqlite3
-
+import psycopg
 import streamlit as st
 
+from db import report_db_error
 from members import EMP_NO_MESSAGE, LINES, TEAMS, register
 from ui import limit_to_emp_no, show_emp_no_warning
 
@@ -21,8 +21,8 @@ def submit():
             state.signup_line,
             state.signup_team,
         )
-    except (OSError, sqlite3.Error) as problem:
-        error = f"저장하지 못했습니다. {problem}"
+    except psycopg.Error as problem:
+        error = f"저장하지 못했습니다. {report_db_error(problem)}"
     if error:
         # 사번 조건은 경고창으로, 나머지는 화면의 안내 문구로 알린다.
         kind = "emp_no" if error == EMP_NO_MESSAGE else "error"
